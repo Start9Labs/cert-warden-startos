@@ -40,9 +40,9 @@ The service runs upstream's image with its CA store upgraded by the root
 built on a fixed store. The image's built-in entrypoint is unchanged. A second, tiny image carries the tools the password reset needs,
 which upstream's image does not ship.
 
-| Image         | Source                                                  | Purpose                          |
-| ------------- | ------------------------------------------------------- | -------------------------------- |
-| `cert-warden` | `ghcr.io/gregtwallace/certwarden` + root `Dockerfile`   | The service.                     |
+| Image         | Source                                                              | Purpose                       |
+| ------------- | ------------------------------------------------------------------- | ----------------------------- |
+| `cert-warden` | `ghcr.io/gregtwallace/certwarden` + root `Dockerfile`               | The service.                  |
 | `sqlite`      | Built from `Dockerfile.sqlite` (Alpine + `sqlite`, `apache2-utils`) | Resetting the admin password. |
 
 Both are built for `x86_64` and `aarch64`. The service daemon runs the image's
@@ -55,12 +55,12 @@ different working directory writes its database somewhere else.
 
 Four subcontainers exist:
 
-| Subcontainer                | Image         | Purpose                                                                    |
-| --------------------------- | ------------- | -------------------------------------------------------------------------- |
-| `cert-warden-sub`           | `cert-warden` | The long-running daemon.                                                   |
-| `cert-warden-db-probe`      | `sqlite`      | Temporary; checks whether the database exists yet.                         |
-| `cert-warden-db-init`       | `cert-warden` | Temporary; runs the service once on a fresh install so it creates its database. |
-| `cert-warden-set-password`  | `sqlite`      | Temporary; writes the new password hash.                                   |
+| Subcontainer               | Image         | Purpose                                                                         |
+| -------------------------- | ------------- | ------------------------------------------------------------------------------- |
+| `cert-warden-sub`          | `cert-warden` | The long-running daemon.                                                        |
+| `cert-warden-db-probe`     | `sqlite`      | Temporary; checks whether the database exists yet.                              |
+| `cert-warden-db-init`      | `cert-warden` | Temporary; runs the service once on a fresh install so it creates its database. |
+| `cert-warden-set-password` | `sqlite`      | Temporary; writes the new password hash.                                        |
 
 The three temporary subcontainers exist only while Set Admin Password runs.
 
@@ -76,11 +76,11 @@ package's own state where the application cannot read it.
 
 Within `main`, the application creates three directories itself:
 
-| Path      | Contents                                                                                       |
-| --------- | ----------------------------------------------------------------------------------------------- |
-| `app/`    | `config.yaml` and `appdata.db`, the SQLite database holding accounts, keys, certificates and orders. |
+| Path      | Contents                                                                                                                                                                                                     |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `app/`    | `config.yaml` and `appdata.db`, the SQLite database holding accounts, keys, certificates and orders.                                                                                                         |
 | `backup/` | The application's own snapshots of `app/`, which it lists and restores from its web interface. It writes one before migrating its own configuration schema, and periodically on upstream's default schedule. |
-| `log/`    | The application's log file.                                                                     |
+| `log/`    | The application's log file.                                                                                                                                                                                  |
 
 There is no external database; everything is in that one SQLite file.
 
@@ -89,10 +89,10 @@ There is no external database; everything is in that one SQLite file.
 The package owns two files. One is the application's configuration; the other is
 package state the application never sees.
 
-| Model         | File                    | Format |
-| ------------- | ----------------------- | ------ |
-| `configYaml`  | `main:app/config.yaml`  | YAML   |
-| `storeJson`   | `startos:store.json`    | JSON   |
+| Model        | File                   | Format |
+| ------------ | ---------------------- | ------ |
+| `configYaml` | `main:app/config.yaml` | YAML   |
+| `storeJson`  | `startos:store.json`   | JSON   |
 
 `config.yaml` is seeded on install and re-merged on every init. **Four keys are
 re-asserted on every init and will revert if edited:** `bind_address`,
@@ -122,20 +122,22 @@ None.
 The application serves its web interface and its entire API from one port, and
 answers ACME http-01 challenges on another.
 
-| Interface   | Type  | Container port | Purpose                                                                     |
-| ----------- | ----- | -------------- | --------------------------------------------------------------------------- |
-| `ui`        | `ui`  | 4050           | The web interface, where all certificate configuration happens.              |
-| `api`       | `api` | 4050           | The download base path devices fetch their key and certificate from.         |
-| `challenge` | `api` | 4060           | Serves ACME http-01 challenge responses.                                     |
+| Interface   | Type  | Container port | Purpose                                                              |
+| ----------- | ----- | -------------- | -------------------------------------------------------------------- |
+| `ui`        | `ui`  | 4050           | The web interface, where all certificate configuration happens.      |
+| `api`       | `api` | 4050           | The download base path devices fetch their key and certificate from. |
+| `challenge` | `api` | 4060           | Serves ACME http-01 challenge responses.                             |
 
 `ui` and `api` share one binding and differ only in path — `api` points at
 `/certwarden/api/v1/download/`, so the address copied from it is the base a
 consumer appends a certificate name to.
 
-`challenge` requests external port 80, because ACME servers validate http-01 on
-port 80 of the name being issued and nowhere else. It is only useful when the
-name being issued resolves to this server; for every other case the dns-01
-challenge providers need no inbound port at all.
+ACME servers validate http-01 on port 80 of the name being issued. For a public
+domain added to `challenge`, StartOS answers port 80 with a redirect to HTTPS on
+443 and proxies that to the challenge server; ACME servers follow the redirect,
+so validation succeeds without the container owning port 80. It is only useful
+when the name being issued resolves to this server; for every other case the
+dns-01 challenge providers need no inbound port at all.
 
 The application also exposes an HTTPS port and two pprof ports upstream. This
 package binds none of them: StartOS terminates TLS in front of the container, and
@@ -191,10 +193,12 @@ Run it to change how much the application logs, usually to raise it to debug
 while diagnosing a certificate order that will not complete.
 
 - **What it changes:** `log_level` in `config.yaml`.
-- **Cost:** immediate.
+- **Cost:** a changed level restarts a running service, a few seconds of
+  downtime; submitting the same level changes nothing.
 - **Repeat safety:** safe to repeat.
-- **What happens next:** the application reads this file at startup, so a change
-  takes effect on the next restart.
+- **What happens next:** the application reads this file only at startup, so the
+  package restarts it when the level changes. A stopped service picks it up when
+  next started.
 - **Outputs:** none.
 
 Everything else — ACME servers, accounts, private keys, certificates, challenge
@@ -205,9 +209,9 @@ not through actions.
 
 One task, and it is the reason a fresh install does not start on its own.
 
-| Task               | Severity   | Raised when                             | Cleared by                                          |
-| ------------------ | ---------- | --------------------------------------- | --------------------------------------------------- |
-| Set Admin Password | `critical` | `store.json` holds no admin password.   | Running the Set Admin Password action successfully. |
+| Task               | Severity   | Raised when                           | Cleared by                                          |
+| ------------------ | ---------- | ------------------------------------- | --------------------------------------------------- |
+| Set Admin Password | `critical` | `store.json` holds no admin password. | Running the Set Admin Password action successfully. |
 
 Because it is `critical`, the service will not start while it is raised, and the
 ordinary controls are suspended until it is satisfied. It can return only if the
@@ -218,9 +222,9 @@ without the `startos` volume.
 
 One check, on the daemon.
 
-| Check         | Probes                                                             |
-| ------------- | ------------------------------------------------------------------ |
-| `cert-warden` | The application's own health endpoint on the web interface port.   |
+| Check         | Probes                                                           |
+| ------------- | ---------------------------------------------------------------- |
+| `cert-warden` | The application's own health endpoint on the web interface port. |
 
 A failure means the HTTP server is not answering. During the first few seconds of
 a start that is normal. Persisting past that is a real fault, and the service log

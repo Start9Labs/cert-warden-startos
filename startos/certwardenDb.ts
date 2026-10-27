@@ -85,9 +85,8 @@ export async function setAdminPassword(
         '/bin/sh',
         '-c',
         `hash=$(htpasswd -bnBC ${bcryptCost} "" "$(cat /tmp/cw-pw)" | cut -d: -f2 | tr -d '\\r\\n') && ` +
-          `hex=$(printf '%s' "$hash" | od -An -tx1 | tr -d ' \\n') && ` +
           `sqlite3 ${dbPath} ` +
-          `"UPDATE users SET password_hash = x'$hex', updated_at = unixepoch() WHERE username = '${adminUsername}'; SELECT changes();"`,
+          `"UPDATE users SET password_hash = '$hash', updated_at = unixepoch() WHERE username = '${adminUsername}'; SELECT changes();"`,
       ])
     },
   )

@@ -1,9 +1,13 @@
+import { configYaml } from './fileModels/config.yaml'
 import { i18n } from './i18n'
 import { sdk } from './sdk'
 import { dataPath, uiPort } from './utils'
 
 export const main = sdk.setupMain(async ({ effects }) => {
   console.info(i18n('Starting Cert Warden!'))
+
+  // Cert Warden reads its log level only at startup.
+  await configYaml.read((c) => c.log_level).const(effects)
 
   return sdk.Daemons.of(effects).addDaemon('cert-warden', {
     subcontainer: sdk.SubContainer.of(

@@ -76,4 +76,4 @@ documentation link above.
   the action, then start it again.
 - **Server Settings** — changes how much detail Cert Warden writes to its log.
   Raise it to debug when a certificate order will not complete, then read the log
-  on the Dashboard tab. Changes take effect the next time the service starts.
+  under **Logs** in the web interface. Changing it restarts the service.

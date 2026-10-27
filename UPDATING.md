@@ -5,9 +5,9 @@ Nothing is built from source, and there is no submodule.
 
 ## Determining the upstream version
 
-The pin lives in `startos/manifest/index.ts`, at
-`images['cert-warden'].source.dockerTag`. The image tag is the release tag
-verbatim, in `vX.Y.Z` form.
+The pin lives in `startos/manifest/index.ts`, as the `IMAGE` build arg at
+`images['cert-warden'].source.dockerBuild.buildArgs.IMAGE`; the root `Dockerfile`
+builds on it. The image tag is the release tag verbatim, in `vX.Y.Z` form.
 
 **`gh release view` does not work on this repository.** Upstream marks every
 release a prerelease, so the "latest release" endpoint has nothing to return and
@@ -34,7 +34,7 @@ docker manifest inspect ghcr.io/gregtwallace/certwarden:<tag> \
 
 ## Applying the bump
 
-1. Set `dockerTag` in `startos/manifest/index.ts` to `ghcr.io/gregtwallace/certwarden:<tag>`.
+1. Set the `IMAGE` build arg in `startos/manifest/index.ts` to `ghcr.io/gregtwallace/certwarden:<tag>`.
 2. Compare `config_version` in `version.json` against the `config_version` default
    in `startos/fileModels/config.yaml.ts`. That default only seeds a file that does
    not exist yet — the application migrates an existing file itself — so it needs
