@@ -10,7 +10,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
       effects,
       { imageId: 'cert-warden' },
       sdk.Mounts.of().mountVolume({
-        volumeId: 'main',
+        volume: sdk.volumes.main,
         subpath: null,
         mountpoint: dataPath,
         readonly: false,
@@ -20,11 +20,12 @@ export const main = sdk.setupMain(async ({ effects }) => {
     exec: { command: sdk.useEntrypoint() },
     ready: {
       display: i18n('Web Interface'),
-      fn: () =>
+      fn: (signal) =>
         sdk.healthCheck.checkWebUrl(
           effects,
           `http://localhost:${uiPort}/certwarden/api/health`,
           {
+            signal,
             successMessage: i18n('The web interface is ready'),
             errorMessage: i18n('The web interface is not ready'),
           },
