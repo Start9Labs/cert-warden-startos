@@ -6,9 +6,9 @@ import { adminUsername, dataPath, uiPort } from './utils'
 const dbPath = `${dataPath}/app/appdata.db`
 const bootScriptPath = '/tmp/cw-boot.sh'
 const bootTimeoutMs = 180_000
+const passwordPath = '/tmp/cw-pw'
 
-// Cert Warden's own bcrypt cost, so a hash written here is indistinguishable
-// from one it wrote itself.
+// Matches Cert Warden's bcrypt cost.
 const bcryptCost = 12
 
 const mounts = () =>
@@ -63,10 +63,8 @@ async function ensureDatabase(effects: T.Effects): Promise<void> {
 }
 
 /**
- * Replaces the admin account's password. Writes the bcrypt hash straight into
- * Cert Warden's database, so it works without knowing the existing password —
- * which is what makes it a reset rather than a change. Must run with the
- * service stopped.
+ * Resets the admin password without the old password. Requires a stopped service.
+ * Leaves the existing hash in place if bcrypt fails.
  */
 export async function setAdminPassword(
   effects: T.Effects,
@@ -80,14 +78,14 @@ export async function setAdminPassword(
     mounts(),
     'cert-warden-set-password',
     async (sub) => {
-      await writeFile(`${sub.rootfs}/tmp/cw-pw`, password)
+      await writeFile(`${sub.rootfs}${passwordPath}`, password, { mode: 0o600 })
       return sub.exec([
         '/bin/sh',
         '-c',
-        `hash=$(htpasswd -bnBC ${bcryptCost} "" "$(cat /tmp/cw-pw)" | cut -d: -f2 | tr -d '\\r\\n') && ` +
-          `hex=$(printf '%s' "$hash" | od -An -tx1 | tr -d ' \\n') && ` +
+        `entry=$(htpasswd -niBC ${bcryptCost} "" <${passwordPath}) && ` +
+          `hash=\${entry#:} && test -n "$hash" && ` +
           `sqlite3 ${dbPath} ` +
-          `"UPDATE users SET password_hash = x'$hex', updated_at = unixepoch() WHERE username = '${adminUsername}'; SELECT changes();"`,
+          `"UPDATE users SET password_hash = '$hash', updated_at = unixepoch() WHERE username = '${adminUsername}'; SELECT changes();"`,
       ])
     },
   )
