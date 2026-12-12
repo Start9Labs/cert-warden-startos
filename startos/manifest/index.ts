@@ -15,7 +15,7 @@ export const manifest = setupManifest({
     'cert-warden': {
       source: {
         dockerBuild: {
-          buildArgs: { IMAGE: 'ghcr.io/gregtwallace/certwarden:v0.29.7' },
+          buildArgs: { IMAGE: 'ghcr.io/gregtwallace/certwarden:v0.31.0' },
         },
       },
       arch: ['x86_64', 'aarch64'],
